@@ -1,27 +1,56 @@
 -- Better Status Screen settings. Restart the game after changing them.
 return {
-    nextKey = "F8",             -- next page, while looking at an objective screen (Shift + this key: previous page)
-    startPage = 1,              -- 1 = all currencies
-    secondsBetweenCounts = 5,
-    lowSpools = 10,             -- fewer full spools than this shows in yellow (0 = never)
-    lowPallets = 5,             -- the same for empty pallets
-    northYaw = 357,               -- which way is north in the warnings, in the game's degrees (90 turns it a quarter clockwise)
-    northNote = "North is the Warehouse 'Arrest' Graffiti Wall",
-    roofHeight = 1150,          -- money higher than this (in cm) over the Warehouse floor is lying on its roof
-
-    -- true = on, false = off
-    itemsPage = true,           -- the page with collectibles and other special items
-    warningsPage = true,        -- the page that lists the warnings
-    warningBar = true,          -- the bar at the bottom of the other pages, with the first warning
-    warnings = {
-        shortPack = true,       -- a pack that is not 100, on a pallet or in a box with full packs
-        shortInWrap = true,     -- a pack that is not 100, inside a plastic wrap
-        roof = true,            -- money on the Warehouse roof
-        stained = true,
-        goo = true,
-        wet = true,
-        dirty = true,           -- dirty money mixed with clean
-        mixedPack = true,       -- a pack of several denominations, on a pallet or in a box with full packs
+    nextKey = "F8",             -- Next page, while facing a screen. Can be a combination like "Ctrl+F8" (default F8)
+    previousKey = "F7",         -- Previous page, while facing a screen. Empty = no key (default F7)
+    showHideKey = "Shift+F8",   -- On the Warnings page: hide or show wrong-size and mixed warnings. Empty = no key (default Shift+F8)
+    startPage = "currencies",   -- First page: currencies, warnings, activeQuests, questOffers, supplies, items or game (default currencies)
+    secondsBetweenCounts = 5,   -- Seconds between recounts (default 5, a good balance between speed and up-to-date totals)
+    countMessages = true,       -- Show a message when the first count starts and ends. Needs the Messenger mod (default true)
+    warningBar = true,          -- Show the first warning at the bottom of the other pages. Needs the Warnings page (default true)
+    activeQuestsPage = true,    -- Show the Active quests page (default true)
+    questOffersPage = true,     -- Show the Quest offers page (default true)
+    itemsPage = true,           -- Show the Items page: collectibles and other special items (default true)
+    suppliesPage = true,        -- Show the Supplies page (default true)
+    supplies = {
+        billStraps = 10,        -- Full bill strap spools. LOW under this many, 0 = not listed (default 10)
+        coinWrap = 10,          -- Full coin wrap spools. LOW under this many, 0 = not listed (default 10)
+        plasticWrap = 10,       -- Full plastic wrap spools. LOW under this many, 0 = not listed (default 10)
+        woodPallets = 5,        -- Empty wood pallets. LOW under this many, 0 = not listed (default 5)
+        plasticPallets = 5,     -- Empty plastic pallets. LOW under this many, 0 = not listed (default 5)
+        backpack = 0,           -- Empty backpacks. LOW under this many, 0 = not listed (default 0)
+        teddyBackpack = 0,      -- Empty teddy bear backpacks. LOW under this many, 0 = not listed (default 0)
+        foodDeliveryBag = 0,    -- Empty food delivery bags. LOW under this many, 0 = not listed (default 0)
+        sportsBag = 0,          -- Empty classic sports bags. LOW under this many, 0 = not listed (default 0)
+        bitterRunBag = 0,       -- Empty Bitter Run travel bags. LOW under this many, 0 = not listed (default 0)
+        mochaHaulBag = 0,       -- Empty Mocha Haul travel bags. LOW under this many, 0 = not listed (default 0)
+        luxuryBag = 0,          -- Empty luxury leather bags. LOW under this many, 0 = not listed (default 0)
+        bankBag = 0,            -- Empty bank bags. LOW under this many, 0 = not listed (default 0)
+        smallCase = 0,          -- Empty small cases, just "Case" in the game. LOW under this many, 0 = not listed (default 0)
+        aluminumCase = 0,       -- Empty aluminum cases. LOW under this many, 0 = not listed (default 0)
+        suitcase = 0,           -- Empty suitcases. LOW under this many, 0 = not listed (default 0)
+        vintageCase = 0,        -- Empty vintage leather cases. LOW under this many, 0 = not listed (default 0)
+        cardboardS = 0,         -- Empty cardboard boxes, size S. LOW under this many, 0 = not listed (default 0)
+        cardboardM = 0,         -- Empty cardboard boxes, size M. LOW under this many, 0 = not listed (default 0)
+        cardboardL = 0,         -- Empty cardboard boxes, size L. LOW under this many, 0 = not listed (default 0)
+        cardboardXXL = 0,       -- Empty cardboard boxes, size XXL. LOW under this many, 0 = not listed (default 0)
+        giftBoxCubic = 0,       -- Empty cubic gift boxes. LOW under this many, 0 = not listed (default 0)
+        giftBoxFlat = 0,        -- Empty flat gift boxes. LOW under this many, 0 = not listed (default 0)
+        shippingCrate = 0,      -- Empty wooden shipping crates. LOW under this many, 0 = not listed (default 0)
+        barrelL = 0,            -- Empty barrels, size L. LOW under this many, 0 = not listed (default 0)
+        barrelXXL = 0,          -- Empty barrels, size XXL. LOW under this many, 0 = not listed (default 0)
     },
-    contaminationMinutes = 10,  -- how long wet money, or dirty money mixed with clean, may lie outside your stock
+    warningsPage = true,        -- Show the Warnings page (default true)
+    warnings = {
+        packSize = true,        -- Warn about packs that aren't 100 bills, stored with full packs (default true)
+        wrapSize = true,        -- Warn about wraps that aren't 30 packs of 100 bills, or 10 coin sleeves (default true)
+        mixed = false,          -- Warn about packs or wraps with more than one denomination (default false)
+        ink = true,             -- Warn about inked money. Fully inked deliveries don't count (default true)
+        goo = true,             -- Warn about money covered in goo. Fully goo'd deliveries don't count (default true)
+        dirty = true,           -- Warn when clean money in storage gets dirty (default true)
+        wet = true,             -- Warn about wet money in storage. Fully wet deliveries don't count (default true)
+        roof = true,            -- Warn about money on the Warehouse roof (default true)
+        roofHeight = 1150,      -- Height of the Warehouse roof in cm. Change it if a mod changes the ceiling height (default 1150)
+    },
+    northYaw = 357,             -- North in degrees, +90 = clockwise (default 357: the world grid is slightly askew from the Warehouse grid)
+    northNote = "North is the Warehouse 'Arrest' Graffiti Wall", -- The note about north on the Warnings page (default: the Arrest wall)
 }
