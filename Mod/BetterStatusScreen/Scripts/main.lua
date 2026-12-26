@@ -131,7 +131,7 @@ RegisterConsoleCommandHandler("statusscreen", function(_, words, ar)
     local t = Stock.totals
     ar:Log(t and "Better Status Screen: totals written to UE4SS.log" or "Better Status Screen: nothing counted yet (is there an objective screen?)")
     if t then
-        for _, c in ipairs(t.list) do log(("%s total %s, queued %s, in stock %s, marked bills %d"):format(c.code, Panel.number(c.value), Panel.number(c.queued), Panel.number(c.stock), c.marked)) end
+        for _, c in ipairs(t.list) do if c.held then log(("%s total %s, queued %s, in stock %s, marked bills %d"):format(c.code, Panel.number(c.value), Panel.number(c.queued), Panel.number(c.stock), c.marked)) end end
         log(("marked and counterfeit bills left out: %d"):format(t.special))
         for class, n in pairs(t.items) do log(("item %s (%s) %d"):format(Stock.nameOf(class), class, n)) end
         for class, n in pairs(t.spools) do log(("spools %s %d"):format(class, n)) end
@@ -142,4 +142,4 @@ RegisterConsoleCommandHandler("statusscreen", function(_, words, ar)
     end
     return true
 end)
-log("loaded, version 1.0.0")
+log("loaded, version 1.1.3")

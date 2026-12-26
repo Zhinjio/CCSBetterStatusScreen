@@ -10,7 +10,7 @@ have, what still needs work, which supplies are low, and where the problems are.
 - Optional: the Messenger mod (Nexus mod 66). With it, "BetterStatusScreen: Initial Count running..." and
   "BetterStatusScreen: Initial Count completed" appear on your screen after a save is loaded, so you know when the totals
   are ready.
-- Nothing else. Currencies added by other mods get their own page.
+- Nothing else. Currencies added by other mods get their own page once you have some.
 
 ## Use
 
@@ -18,7 +18,8 @@ Stand within about 15 meters of an objective screen, face it, and press **F8** f
 previous one. All screens show the same page. The quest set for delivery stays on the right side of every page
 except the offers.
 
-- **All currencies**: total, queued, processing and in stock for each currency.
+- **All currencies**: total, queued, processing and in stock for each currency in your game, even ones you have none of
+  yet. A long list continues on a second page.
 - **Warnings**: what is wrong, what it is in, and how to walk there. Wet or dirty money is a warning only in storage, such as
   on a pallet. A delivery that is dirty, wet or inked all through is queued, not a warning. Three or more loose piles, packs or bills to clean share one line.
   **Shift+F8** on this page hides the wrong-size and mixed packs and wraps you have on purpose, and shows them again. A
@@ -28,7 +29,7 @@ except the offers.
   active quests need is set aside first, so the offers are checked against what is left. The offers also show the
   reputation (REP) and Bitcoin (BTC) they pay. A purple lock marks an offer that needs a higher
   reputation level than yours.
-- **One page per currency**: every bill and coin, with counts and value, and how many bills are inked, covered in goo,
+- **One page per currency** you have: every bill and coin, with counts and value, and how many bills are inked, covered in goo,
   dirty, wet or marked.
 - **Supplies**: full spools and empty pallets, and any empty bags, cases, boxes, crates and barrels you turn on in the
   settings. Low ones are yellow.

@@ -17,9 +17,9 @@ local BACK = { R = 0.008, G = 0.009, B = 0.011, A = 1 }
 local STRIPE = { R = 0.035, G = 0.037, B = 0.042, A = 1 }
 local SIDE = { R = 0.022, G = 0.024, B = 0.028, A = 1 }
 local AFFECTED = { "Ink", "Goo", "Dirty", "Wet", "Marked" }
-local ROWS = 14                 -- lines that fit in the table
+local ROWS = 14                 -- lines that fit in the table, two of them under it
 local QUEST_ROWS = 17           -- lines on the page of active quests, in smaller text
-local OFFER_ROWS = 15           -- lines on the page of offers, which has the whole width of the screen
+local OFFER_ROWS = 14           -- lines on the page of offers, which has the whole width of the screen and two lines under it
 local ITEM_ROWS = 15            -- lines on the items page, with its header
 
 local function valid(o) return o ~= nil and o:IsValid() end
@@ -210,12 +210,26 @@ local function supplyLines()
     return "Supplies", cells, colors, striped
 end
 
+-- a table of this many lines, on as many pages as it needs
+local function tablePages(list, count, kind, code)
+    local parts = math.max(1, math.ceil(count / (ROWS - 3)))
+    for i = 1, parts do list[#list + 1] = { kind = kind, code = code, part = i, parts = parts } end
+end
+local function onPage(list, page)
+    local at = (page.part - 1) * (ROWS - 3)
+    return table.move(list, at + 1, math.min(#list, at + ROWS - 3), 1, {})
+end
+local function numbered(title, page)
+    return page.parts > 1 and ("%s   %d of %d"):format(title, page.part, page.parts) or title
+end
+
 local function pages()
-    local list = { { kind = "all" } }
-    if cfg.warningsPage ~= false then list[2] = { kind = "warnings" } end
+    local list = {}
+    tablePages(list, Stock.totals and #Stock.totals.list or 0, "all")
+    if cfg.warningsPage ~= false then list[#list + 1] = { kind = "warnings" } end
     if cfg.activeQuestsPage ~= false then questPages(list, "quests") end
     if cfg.questOffersPage ~= false then questPages(list, "offers") end
-    if Stock.totals then for _, c in ipairs(Stock.totals.list) do list[#list + 1] = { kind = "currency", code = c.code } end end
+    if Stock.totals then for _, c in ipairs(Stock.totals.list) do if c.held then tablePages(list, #c.rows, "currency", c.code) end end end
     if #supplyLayout().columns > 0 then list[#list + 1] = { kind = "supplies" } end
     if cfg.itemsPage ~= false and Stock.totals then itemPages(list) end
     list[#list + 1] = { kind = "game" }
@@ -224,8 +238,8 @@ end
 
 -- "USD($)"
 local function coded(code)
-    local sign = Stock.signs[code]
-    return sign and sign ~= code and code .. "(" .. sign .. ")" or code
+    local sign, name = Stock.signs[code], Stock.nameOf(code)
+    return sign and sign ~= code and sign ~= code:match("^[^_]+") and name .. "(" .. sign .. ")" or name
 end
 
 -- under the tables: a note, or the numbers of bills that need work (AFFECTED names them); ~ is an estimate, for containers with several currencies
@@ -302,10 +316,9 @@ local function compose(page)
         title = "Status"
         row("Counting...")
     elseif page.kind == "all" then
-        title = "All currencies"
+        title = numbered("All currencies", page)
         row("CURRENCY", "TOTAL", "QUEUE", "PROCESSING", "IN STOCK")
-        for i, cur in ipairs(t.list) do
-            if #a >= ROWS - 2 then a[#a] = ("and %d more"):format(#t.list - i + 2); b[#b], c[#c], d[#d], e[#e] = " ", " ", " ", " "; break end
+        for _, cur in ipairs(onPage(t.list, page)) do
             row(coded(cur.code), number(cur.value), number(cur.queued),
                 number(math.max(0, cur.value - cur.queued - cur.stock)), number(cur.stock))
         end
@@ -314,8 +327,7 @@ local function compose(page)
     elseif page.kind == "currency" then
         local cur = t.currencies[page.code]
         row("TYPE", "QUEUE", "PROCESSING", "IN STOCK", "VALUE")
-        for _, r in ipairs(cur and cur.rows or {}) do
-            if #a >= ROWS - 2 then break end        -- room for the lines under the table
+        for _, r in ipairs(onPage(cur and cur.rows or {}, page)) do
             local face = r.value % 1 == 0 and number(r.value) or ("%.2f"):format(r.value)
             row(face .. (r.coin and " coin" or ""), number(r.queued), number(r.count - r.queued - r.stock),
                 number(r.stock), number(r.count * r.value))
@@ -332,7 +344,7 @@ local function compose(page)
                 sums[kind] = whole .. (cents > 0 and (".%02d"):format(cents) or "")
             end
         end
-        title = coded(page.code)
+        title = numbered(coded(page.code), page)
     else
         return itemLines(page)
     end
@@ -782,11 +794,11 @@ function Panel.step(pawn)
     if not next(Panel.shown) then return end
     local list = pages()
     local counted = Stock.totals ~= nil          -- until then there is one page, and no turning
-    local function id(p) return p.kind .. (p.code or p.part or "") end
+    local function id(p) return p.kind .. (p.code or "") .. (p.part or "") end
     if counted and Panel.showing and not Panel.turned then      -- stay on this page when others come or go
         for i, p in ipairs(list) do if id(p) == Panel.showing then Panel.page = i; break end end
     end
-    if not counted then list = { { kind = "all" } }
+    if not counted then list = { { kind = "all", part = 1, parts = 1 } }
     elseif Panel.page > #list then Panel.page = 1 elseif Panel.page < 1 then Panel.page = #list end
     if counted and not Panel.showing then           -- the first page of all
         for i, p in ipairs(list) do if p.kind == Panel.first then Panel.page = i; break end end

@@ -603,13 +603,21 @@ local function checkMarked(rec)
     if found < marked then problem("marked bills", ("%s: found %d of at least %d"):format(rec.class, found, marked)) end
 end
 
+-- a currency as shown: DKK_1997 is DKK, or DKK 1997 when the game has more than one series of it
+local series = {}
+function Stock.nameOf(code)
+    local base = code:match("^[^_]+")
+    return base and (series[base] or 0) > 1 and (code:gsub("_", " ")) or base or code
+end
+
 -- ------------------------------------------------------------------ totals
 local FIRST = { USD = 1, EUR = 2, GBP = 3, JPY = 4 }
 local parsed = {}
 local function parse(tag)
     if parsed[tag] == nil then
         parsed[tag] = false
-        local code, token = tag:match("^Object%.Property%.Denomination%.(%w+)%.(%w+)$")
+        -- a currency can have a series in its tag (NOK_1990), and a bill a variant that is worth the same (100_B)
+        local code, token = tag:match("^Object%.Property%.Denomination%.([%w_]+)%.(%w+)[%w_]*$")
         local cents = token and token:match("^[cC](%d+)$")
         local value = cents and tonumber(cents) / 100 or tonumber(token)
         if code and value then parsed[tag] = { code = code, value = value } end
@@ -631,7 +639,7 @@ local function kindOf(tag)
     local d = parse(tag)
     if not d then return nil end
     local face = d.value % 1 == 0 and ("%.0f"):format(d.value):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "") or ("%.2f"):format(d.value)
-    return d.code .. " " .. face .. "s"
+    return Stock.nameOf(d.code) .. " " .. face .. "s"
 end
 -- the denominations of the wrong packs or wraps in this list; one = the words for a single one whose bills are unknown
 local function heldIn(rec, list, one, before)
@@ -658,8 +666,24 @@ end
 
 local function inMachine(r) return r.belt or r.place == "machine" end
 
+-- every currency, bill and coin the game knows, those added by other mods too: { code, value, coin }
+local catalog = {}
+local function newCurrency(t, code)
+    local c = { code = code, value = 0, stock = 0, queued = 0, marked = 0, dirt = {}, about = {}, rows = {}, byKey = {} }
+    t.currencies[code] = c
+    t.list[#t.list + 1] = c
+    return c
+end
+local function newRow(c, value, coin)
+    local row = { coin = coin, value = value, count = 0, stock = 0, queued = 0, packs = 0, blocks = 0, rolls = 0, cblocks = 0 }
+    c.byKey[(coin and "c" or "b") .. value] = row
+    c.rows[#c.rows + 1] = row
+    return row
+end
+
 local function total(now)
     local t = { currencies = {}, list = {}, items = {}, spools = {}, empties = {}, processing = 0, special = 0, dirt = {}, marked = 0 }
+    for _, d in ipairs(catalog) do newRow(t.currencies[d.code] or newCurrency(t, d.code), d.value, d.coin) end
     local function money(map, coin, r)
         -- ink, goo, dirt and water spread to every bill in the container, so one such bill queues them all; coins stay clean
         local contaminated = r.bad and not coin and not inMachine(r)
@@ -670,21 +694,11 @@ local function total(now)
             t.special = t.special + special
             n = n - special                 -- marked and counterfeit bills count nowhere, but the marked are shown apart
             if d and (n > 0 or marked > 0) then
-                local c = t.currencies[d.code]
-                if not c then
-                    c = { code = d.code, value = 0, stock = 0, queued = 0, marked = 0, dirt = {}, about = {}, rows = {}, byKey = {} }
-                    t.currencies[d.code] = c
-                    t.list[#t.list + 1] = c
-                end
+                local c = t.currencies[d.code] or newCurrency(t, d.code)
+                c.held = true
                 c.marked, t.marked = c.marked + marked, t.marked + marked
                 if n <= 0 then goto continue end
-                local key = (coin and "c" or "b") .. d.value
-                local row = c.byKey[key]
-                if not row then
-                    row = { coin = coin, value = d.value, count = 0, stock = 0, queued = 0, packs = 0, blocks = 0, rolls = 0, cblocks = 0 }
-                    c.byKey[key] = row
-                    c.rows[#c.rows + 1] = row
-                end
+                local row = c.byKey[(coin and "c" or "b") .. d.value] or newRow(c, d.value, coin)
                 local inLoose = (r.loose[tag] or 0) - (special - (coin and 0 or r.specialPacked[tag] or 0))
                 local packed = (r.allLoose or r.belt) and 0 or math.min(n, math.max(0, n - inLoose))
                 local queued = contaminated and n or 0
@@ -842,17 +856,61 @@ local function readSigns(pawn)
     local out = {}
     lib:GetCurrencies(pawn, out)
     for k, v in pairs(out.Currencies or {}) do
-        local code = unwrap(k).TagName:ToString():match("%.(%w+)$")
+        local code = unwrap(k).TagName:ToString():match("%.([%w_]+)$")
         v = unwrap(v)
         local sign = type(v) == "string" and v or v:ToString()
         if code and sign ~= "" then Stock.signs[code] = sign end
     end
+    for code, name in pairs(Stock.signs) do         -- some mods put the code there, and tell the sign when asked for it
+        if name == code or name == code:match("^[^_]+") then
+            local ok, err = pcall(function()
+                local answer = {}
+                lib:GetCurrencySymbol({ TagName = FName("Object.Property.Denomination." .. code) }, pawn, answer)
+                for _, v in pairs(answer) do
+                    v = unwrap(v)
+                    local sign = type(v) == "string" and v or v:ToString()
+                    if sign ~= "" and sign ~= "None" then Stock.signs[code] = sign end
+                end
+            end)
+            if not ok then problem("currency sign of " .. code, err) end
+        end
+    end
+end
+
+local function readCatalog(pawn)
+    local lib = StaticFindObject("/Game/Core/Objects/System/FL_InteractiveObject.Default__FL_InteractiveObject_C")
+    if not valid(lib) then return end
+    local out, second, third, found, seen = {}, {}, {}, {}, {}
+    lib:GetDenominations(pawn, out, second, third)          -- UE4SS 3 puts all three lists in the first table, UE4SS 4 one in each
+    for _, more in ipairs({ second, third }) do
+        for list, map in pairs(more) do out[list] = map end
+    end
+    for list, map in pairs(out) do
+        for k in pairs(map) do
+            local tag = unwrap(k).TagName:ToString()
+            local d = parse(tag)
+            local coin = list ~= "Bills"
+            local key = d and (coin and "c" or "b") .. d.code .. " " .. d.value
+            if d and not seen[key] then
+                seen[key] = true
+                found[#found + 1] = { code = d.code, value = d.value, coin = coin }
+            elseif not d and not tag:find("%.Misc%.") then problem("not a known kind of money", tag) end
+        end
+    end
+    catalog, series = found, {}
+    local counted = {}
+    for _, d in ipairs(found) do
+        local base = d.code:match("^[^_]+")
+        if base and not counted[d.code] then counted[d.code] = true; series[base] = (series[base] or 0) + 1 end
+    end
+    log(("%d kinds of bills and coins known to the game"):format(#found))
 end
 
 -- ------------------------------------------------------------------ passes
 function Stock.reset()
     records, pass, nextPass, remembered, load = {}, nil, os.clock() + 3, {}, {}
     Stock.ready, Stock.totals, Stock.warnings, Stock.screens, Stock.moving = false, nil, {}, {}, false
+    Stock.signsRead = false
     found, Stock.hideable, Stock.hidden = {}, 0, 0
 end
 
@@ -949,12 +1007,14 @@ local function step(pawn, t)
                 if not ok then problem("object", err) end
             end
         else
-            finish(os.clock())
-            if Stock.totals and not Stock.signsRead then
+            if not pass.screensOnly and not Stock.signsRead then
                 Stock.signsRead = true
                 local ok, err = pcall(readSigns, pawn)
                 if not ok then problem("currency signs", err) end
+                ok, err = pcall(readCatalog, pawn)
+                if not ok then problem("list of currencies", err) end
             end
+            finish(os.clock())
             return
         end
     until os.clock() - t >= BUDGET

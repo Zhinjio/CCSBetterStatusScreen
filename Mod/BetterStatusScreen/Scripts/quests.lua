@@ -19,7 +19,8 @@ local function problem(where, err)
 end
 
 -- ------------------------------------------------------------------ rules
-local FORMS = { bills = "bills", packs = "strapped", rolls = "in rolls", blocks = "wrapped", cblocks = "wrapped" }
+local FORMS = { bills = "bills", packs = "strapped", rolls = "in rolls", blocks = "wrapped", cblocks = "wrapped", coins = "in coins" }
+local ADDED = { bills = true, packs = true, blocks = true, coins = true }
 local MARKED = { police = true, fbi = true, gangs = true, marks = true }
 
 -- what the rules of a goal ask for: form, currency and denominations; "unknown" is a rule this mod cannot judge
@@ -28,7 +29,15 @@ local function readRules(list)
     for i = 1, size(list) do
         local name = str(unwrap(list[i])):lower()
         local form, what = name:match("^(%l+)%-(.+)$")
-        if form and FORMS[form] then
+        -- Currency Framework's own: cf-<its pack>-packs, or cf-<its pack>-packs-200 for one denomination; coins in cents
+        local kind, face = name:match("^cf%-.+%-(%l+)%-?(%d*)$")
+        if kind and ADDED[kind] then
+            if kind ~= "bills" or not r.form then r.form = kind end
+            if face ~= "" then
+                r.denominations = r.denominations or {}
+                r.denominations[tonumber(face) / (kind == "coins" and 100 or 1)] = true
+            end
+        elseif form and form ~= "coins" and FORMS[form] then
             local code, face = what:match("^(%l%l%l)(%d*)$")
             if MARKED[what] then r.marked = true
             elseif code and what ~= "fbi" then
@@ -61,7 +70,8 @@ local function newPool()
 end
 
 local ALL = { "packs", "rolls", "blocks", "cblocks" }
-local PARTS = { bills = { "packs", "blocks" }, packs = { "packs" }, rolls = { "rolls" }, blocks = { "blocks" }, cblocks = { "cblocks" } }
+local PARTS = { bills = { "packs", "blocks" }, packs = { "packs" }, rolls = { "rolls" }, blocks = { "blocks" }, cblocks = { "cblocks" },
+    coins = { "rolls", "cblocks" } }
 
 -- what the pool can give towards an amount, largest money first; returns the amount it falls short, in cents. With keep
 -- the money is claimed when it covers the whole amount, or with keep = "part" in any case.
@@ -85,13 +95,14 @@ end
 
 -- ------------------------------------------------------------------ goals
 local function money(code, cents)
-    local sign = Stock.signs[code] or code .. " "
+    local sign = Stock.signs[code] or Stock.nameOf(code)
+    if sign:find("[%a%.]$") then sign = sign .. " " end      -- "kr 200", but "$200"
     local rest = cents % 100
     return sign .. Quests.number(math.floor(cents / 100)) .. (rest > 0 and (".%02d"):format(rest) or "")
 end
 
 local function moneyGoal(goal, pool, claim)
-    local code = goal.DesiredMoneyCurrency.TagName:ToString():match("%.(%w+)$")
+    local code = goal.DesiredMoneyCurrency.TagName:ToString():match("%.([%w_]+)$")
     local want, have = goal.DesiredMoneyValueV2, goal.ProvidedMoneyValueV2
     local left = math.max(0, want.Value * 100 + want.SubValue - have.Value * 100 - have.SubValue)
     local rules = readRules(goal.ValidationRules)
@@ -102,7 +113,7 @@ local function moneyGoal(goal, pool, claim)
         local faces = {}
         for face in pairs(rules.denominations) do faces[#faces + 1] = face end
         table.sort(faces)
-        for i, face in ipairs(faces) do faces[i] = face .. "s" end
+        for i, face in ipairs(faces) do faces[i] = (face % 1 == 0 and "%.0f" or "%.2f"):format(face) .. "s" end
         need = need .. " in " .. table.concat(faces, ", ")
     end
     if rules.form and rules.form ~= "bills" then need = need .. ", " .. FORMS[rules.form] end
